@@ -1,0 +1,117 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>交互地球仪</title>
+<meta name="claude:search" content="可拖动旋转、缩放的网页地球仪，显示各国轮廓和中文国名，可按国名搜索定位。">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+:root{box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+html,body{height:100%;margin:0}body{background:#0d2033;color:#eef3f6;font:15px system-ui,sans-serif;display:flex;flex-direction:column}
+header,footer{display:flex;gap:10px;padding:10px 14px;align-items:center;flex-wrap:wrap}
+input,button{font:inherit;padding:6px 10px;border-radius:6px;border:1px solid #56748f;background:#16304a;color:inherit}
+#s{flex:1;min-width:120px}canvas{flex:1;min-height:0;width:100%;touch-action:none;cursor:grab}
+</style></head><body>
+<header><input id="q" list="l" placeholder="搜索国家，如：日本"><datalist id="l"></datalist><span id="info">正在加载地图…</span><button id="bm" style="margin-left:auto" aria-pressed="false">山脉：关</button><button id="bp" aria-pressed="false">省界：关</button></header>
+<canvas id="c"></canvas>
+<footer><button id="m">缩小</button><input id="s" type="range" min="-0.51" max="3.41" step="0.01" value="0" aria-label="大小"><button id="p">放大</button><span id="z"></span><button id="a">自转</button><span id="ll">经纬度：指向或点击地图</span></footer>
+<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/datamaps@0.5.9/dist/datamaps.world.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/plotly.js@2.35.2/dist/plotly-geo-assets.js"></script>
+<script>window.echarts={registerMap(n,d){window.cnMap=d}}</script>
+<script src="https://cdn.jsdelivr.net/npm/echarts@4.9.0/map/js/china.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+try{
+const codes="ANDAD,ATGAG,BHRBH,BRBBB,CPVCV,COMKM,DMADM,GRDGD,KIRKI,LIELI,MDVMV,MLTMT,MHLMH,MUSMU,FSMFM,MCOMC,NRUNR,PLWPW,KNAKN,LCALC,VCTVC,WSMWS,SMRSM,STPST,SYCSC,SGPSG,TONTO,TUVTV,VATVA,AFGAF,ALBAL,DZADZ,AGOAO,ARGAR,ARMAM,AUSAU,AUTAT,AZEAZ,BHSBS,BGDBD,BLRBY,BELBE,BLZBZ,BENBJ,BTNBT,BOLBO,BIHBA,BWABW,BRABR,BRNBN,BGRBG,BFABF,BDIBI,KHMKH,CMRCM,CANCA,CAFCF,TCDTD,CHLCL,CHNCN,COLCO,COGCG,CODCD,CRICR,CIVCI,HRVHR,CUBCU,CYPCY,CZECZ,DNKDK,DJIDJ,DOMDO,ECUEC,EGYEG,SLVSV,GNQGQ,ERIER,ESTEE,ETHET,FJIFJ,FINFI,FRAFR,GABGA,GMBGM,GEOGE,DEUDE,GHAGH,GRCGR,GTMGT,GINGN,GNBGW,GUYGY,HTIHT,HNDHN,HUNHU,ISLIS,INDIN,IDNID,IRNIR,IRQIQ,IRLIE,ISRIL,ITAIT,JAMJM,JPNJP,JORJO,KAZKZ,KENKE,PRKKP,KORKR,KWTKW,KGZKG,LAOLA,LVALV,LBNLB,LSOLS,LBRLR,LBYLY,LTULT,LUXLU,MKDMK,MDGMG,MWIMW,MYSMY,MLIML,MRTMR,MEXMX,MDAMD,MNGMN,MNEME,MARMA,MOZMZ,MMRMM,NAMNA,NPLNP,NLDNL,NZLNZ,NICNI,NERNE,NGANG,NORNO,OMNOM,PAKPK,PANPA,PNGPG,PRYPY,PERPE,PHLPH,POLPL,PRTPT,QATQA,ROURO,RUSRU,RWARW,SAUSA,SENSN,SRBRS,SLESL,SVKSK,SVNSI,SLBSB,SOMSO,ZAFZA,SSDSS,ESPES,LKALK,SDNSD,SURSR,SWZSZ,SWESE,CHECH,SYRSY,TWNTW,TJKTJ,TZATZ,THATH,TLSTL,TGOTG,TTOTT,TUNTN,TURTR,TKMTM,UGAUG,UKRUA,AREAE,GBRGB,USAUS,URYUY,UZBUZ,VUTVU,VENVE,VNMVN,YEMYE,ZMBZM,ZWEZW,PSEPS,GRLGL,ESHEH,PRIPR,NCLNC,FLKFK,ATAAQ";
+const a2=Object.fromEntries(codes.split(",").map(s=>[s.slice(0,3),s.slice(3)]));
+// 地图里太小或缺失的国家：代码,经度,纬度
+const small="AD,1.6,42.5;AG,-61.8,17.1;BH,50.55,26;BB,-59.55,13.15;CV,-23.6,15.1;KM,43.3,-11.7;DM,-61.35,15.4;GD,-61.7,12.1;KI,173,1.4;LI,9.55,47.15;MV,73.5,4.2;MT,14.4,35.9;MH,171.2,7.1;MU,57.55,-20.3;FM,158.2,6.9;MC,7.42,43.73;NR,166.93,-.52;PW,134.5,7.5;KN,-62.75,17.3;LC,-61,13.9;VC,-61.2,13.25;WS,-172.1,-13.75;SM,12.45,43.94;ST,6.7,.3;SC,55.45,-4.65;SG,103.82,1.35;TO,-175.2,-21.2;TV,179.2,-8.5;VA,12.45,41.9".split(";").map(s=>s.split(","));
+const dn=new Intl.DisplayNames(["zh-CN"],{type:"region"});
+const special={TWN:"中国台湾",PSE:"巴勒斯坦",HKG:"中国香港",MAC:"中国澳门"};
+const hi=window.PlotlyGeoAssets&&PlotlyGeoAssets.topojson.world_50m;
+const topo=hi||Datamap.prototype.worldTopo;
+const water=n=>hi&&hi.objects[n]?topojson.feature(hi,hi.objects[n]):null,lakes=water("lakes"),rivers=water("rivers");
+const list=topojson.feature(topo,topo.objects[hi?"countries":"world"]).features.map(f=>({f,id:f.id,n:special[f.id]||(a2[f.id]?dn.of(a2[f.id]):(f.properties&&f.properties.name)||f.id),c:d3.geoCentroid(f),A:d3.geoArea(f)}));
+const have=new Set(list.map(o=>a2[o.id]));
+small.forEach(([k,x,y])=>{if(!have.has(k))list.push({n:dn.of(k),c:[+x,+y],A:0,dot:true})});
+const china=list.find(o=>o.id=="CHN");
+list.forEach((o,i)=>o.col=`hsl(${(i*137)%360} 38% 62%)`);
+list.find(o=>o.id=="TWN")&&(list.find(o=>o.id=="TWN").col=china.col);
+list.forEach(o=>$("l").append(new Option(o.n)));
+const cv=$("c"),g=cv.getContext("2d"),proj=d3.geoOrthographic().clipAngle(90).rotate([-105,-30]),path=d3.geoPath(proj,g);
+let k=1,sel=null,spin=false,showM=false,showP=false;
+const sub=water("subunits");
+function decode(s,o){let [px,py]=o;const out=[];for(let i=0;i<s.length;i+=2){let x=s.charCodeAt(i)-64,y=s.charCodeAt(i+1)-64;px+=(x>>1)^-(x&1);py+=(y>>1)^-(y&1);out.push([px/1024,py/1024])}return out}
+let cnLines=null;
+if(window.cnMap){const lines=[];cnMap.features.forEach(f=>{const t=f.geometry,multi=t.type=="MultiPolygon",polys=multi?t.coordinates:[t.coordinates],offs=multi?t.encodeOffsets:[t.encodeOffsets];polys.forEach((rs,i)=>rs.forEach((r,j)=>lines.push(typeof r=="string"?decode(r,offs[i][j]):r)))});cnLines={type:"MultiLineString",coordinates:lines}}
+const ranges="喜马拉雅山脉:74,35 80,31 86,28 92,28 96,29;昆仑山脉:75,38 82,36 90,36 98,35;天山山脉:70,40 76,41 83,43 93,43;秦岭:104,34 108,34 112,34;落基山脉:-128,60 -116,51 -110,44 -106,39 -106,35;阿巴拉契亚山脉:-85,34 -80,38 -76,42 -69,46;安第斯山脉:-73,10 -78,0 -76,-12 -68,-20 -70,-33 -73,-50;阿尔卑斯山脉:6,45 8,46.5 13,47 16,47.5;乌拉尔山脉:60,68 59,60 58,55 59,51;高加索山脉:37,45 43,43 49,41;阿特拉斯山脉:-9,31 -4,33 3,36 9,36;大分水岭:145,-16 150,-25 151,-33 147,-37".split(";").map(s=>{const [n,p]=s.split(":");return [n,p.split(" ").map(q=>q.split(",").map(Number))]});
+const thin=l=>l&&{type:"MultiLineString",coordinates:l.coordinates.map(a=>a.filter((p,i)=>i%5==0||i==a.length-1))};
+const cnLow=thin(cnLines);
+let subLow=null;
+if(sub){const ls=[];sub.features.forEach(f=>{const t=f.geometry;if(!t)return;(t.type=="MultiPolygon"?t.coordinates:[t.coordinates]).forEach(p=>p.forEach(r=>ls.push(r)))});subLow=thin({coordinates:ls})}
+const waters="太平洋,-150,5,0;太平洋,165,22,0;大西洋,-38,25,0;大西洋,-15,-25,0;印度洋,78,-22,0;北冰洋,0,82,0;南冰洋,60,-62,0;地中海,18,35,1;加勒比海,-75,15,1;南海,114,14,1;东海,125,29,1;黄海,123,36,1;日本海,135,40,1;阿拉伯海,64,15,1;孟加拉湾,89,15,1;红海,38,21,1;黑海,34,43,1;里海,51,42,1;长江,111,30.4,2;黄河,110,39.5,2;珠江,111,23.4,2;黑龙江,128,49.5,2;湄公河,105,15,2;恒河,83,25.5,2;印度河,69,28,2;尼罗河,32,22,2;刚果河,20,1.5,2;亚马孙河,-62,-3,2;密西西比河,-91,34,2;伏尔加河,46,49,2;多瑙河,19,45.5,2;莱茵河,7,50.5,2;叶尼塞河,87,63,2;鄂毕河,68,62,2".split(";").map(s=>{const [n,x,y,t]=s.split(",");return [n,+x,+y,+t]});
+function waterNames(w,h){const c=proj.invert([w/2,h/2]);if(!c)return;g.textAlign="center";g.lineWidth=3;g.strokeStyle="#123a5c";g.fillStyle="#cdeaff";
+ waters.forEach(([n,x,y,t])=>{if((t==1&&k<1.3)||(t==2&&k<2)||d3.geoDistance([x,y],c)>1.4)return;g.font="italic "+(t==0?15:12)+"px system-ui";const [a,b]=proj([x,y]);g.strokeText(n,a,b);g.fillText(n,a,b)})}
+const toggle=(id,label,get,set)=>{$(id).onclick=()=>{set(!get());$(id).textContent=label+(get()?"：开":"：关");$(id).setAttribute("aria-pressed",get());draw()}};
+toggle("bm","山脉",()=>showM,v=>showM=v);toggle("bp","省界",()=>showP,v=>showP=v);
+const provs=("北京,116.4,39.9;上海,121.47,31.23;天津,117.2,39.1;重庆,106.55,29.56;广东,113.3,23.1;江苏,118.8,32.1;浙江,120.15,30.28;山东,117,36.65;河南,113.65,34.76;四川,104.07,30.67;湖北,114.3,30.6;湖南,112.98,28.2;河北,114.5,38.05;福建,119.3,26.08;安徽,117.28,31.86;辽宁,123.43,41.8;陕西,108.95,34.27;江西,115.9,28.68;黑龙江,126.65,45.75;吉林,125.32,43.9;山西,112.55,37.87;云南,102.7,25.04;贵州,106.7,26.6;广西,108.37,22.82;内蒙古,111.7,40.82;新疆,87.6,43.8;西藏,91.1,29.65;甘肃,103.83,36.06;青海,101.78,36.62;宁夏,106.27,38.47;海南,110.35,20.02;"+
+"加利福尼亚州,-119.4,36.8;得克萨斯州,-99.3,31.5;佛罗里达州,-81.7,28.1;纽约州,-75.5,43;伊利诺伊州,-89.2,40;华盛顿州,-120.5,47.4;阿拉斯加州,-152,64;夏威夷州,-157.5,21;安大略省,-85,50;魁北克省,-72,52;不列颠哥伦比亚省,-125,54.5;艾伯塔省,-115,55;"+
+"圣保罗州,-48.6,-22.3;里约热内卢州,-43.2,-22.5;亚马孙州,-64.7,-4.2;米纳斯吉拉斯州,-44.5,-18.5;马哈拉施特拉邦,75.7,19.5;北方邦,80.9,26.8;泰米尔纳德邦,78.7,11.1;卡纳塔克邦,75.7,14.8;西孟加拉邦,87.8,23.5;"+
+"莫斯科,37.6,55.75;圣彼得堡,30.3,59.95;鞑靼斯坦,50.5,55.5;萨哈共和国,129.7,62;滨海边疆区,133,45;新南威尔士州,147,-32.5;维多利亚州,144.5,-37;昆士兰州,144,-22;西澳大利亚州,122,-26").split(";").map(s=>{const [n,x,y]=s.split(",");return [n,+x,+y]});
+function draw(){
+ const d=Math.min(devicePixelRatio||1,fast?1:2),w=cv.clientWidth,h=cv.clientHeight,W=Math.round(w*d),H=Math.round(h*d);if(cv.width!=W||cv.height!=H){cv.width=W;cv.height=H}g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);proj.clipExtent([[-5,-5],[w+5,h+5]]).precision(fast?2:.7);
+ proj.translate([w/2,h/2]).scale(Math.min(w,h)*.45*k);
+ g.beginPath();path({type:"Sphere"});g.fillStyle="#2f6f9f";g.fill();
+ g.beginPath();path(d3.geoGraticule10());g.strokeStyle="#ffffff30";g.stroke();
+ const mid=proj.invert([w/2,h/2]),view=Math.asin(Math.min(1,Math.hypot(w,h)/2/proj.scale()));
+ (fast&&low&&k<3?low:list).forEach(o=>{if(o.f){if(k>=3&&mid){if(o.r===undefined){let r=0;const no=()=>{};d3.geoStream(o.f,{point:(x,y)=>{r=Math.max(r,d3.geoDistance(o.c,[x,y]))},lineStart:no,lineEnd:no,polygonStart:no,polygonEnd:no,sphere:no});o.r=r}if(d3.geoDistance(o.c,mid)>view+o.r)return}g.beginPath();path(o.f);g.fillStyle=sel&&o.id==sel.id&&o.n==sel.n?"#ffd23f":o.col;g.fill();g.strokeStyle="#23384a";g.lineWidth=.6;g.stroke()}});
+ gridLabels(w,h);
+ if(fast){if(showP)[cnLow,subLow].forEach(l=>{if(l){g.beginPath();path(l);g.strokeStyle="#5b2a86";g.lineWidth=1;g.stroke()}});
+  if(showM)ranges.forEach(([n,line])=>{g.beginPath();path({type:"LineString",coordinates:line});g.strokeStyle="#7a4a21";g.lineWidth=4;g.stroke()});
+  waterNames(w,h);$("z").textContent=k.toFixed(1)+" 倍";$("s").value=Math.log(k);return}
+ if(k>2&&rivers){g.beginPath();path(rivers);g.strokeStyle="#2f6f9f";g.lineWidth=1;g.stroke()}
+ if(lakes){g.beginPath();path(lakes);g.fillStyle="#2f6f9f";g.fill()}
+ if(showP){[cnLines,sub].forEach(l=>{if(l){g.beginPath();path(l);g.strokeStyle="#5b2a86";g.lineWidth=1;g.stroke()}})}
+ if(showM){ranges.forEach(([n,line])=>{g.beginPath();path({type:"LineString",coordinates:line});g.strokeStyle="#7a4a21";g.lineWidth=4;g.stroke()})}
+ g.textAlign="center";g.font="12px system-ui";
+ const center=proj.invert([w/2,h/2]),boxes=[];
+ [...list].sort((a,b)=>(b==sel)-(a==sel)||b.A-a.A).forEach(o=>{
+  if(d3.geoDistance(o.c,[-proj.rotate()[0],-proj.rotate()[1]])>1.4)return;
+  const [x,y]=proj(o.c);
+  if(o.dot&&(k>2||o==sel)){g.fillStyle=o==sel?"#ffd23f":"#fff";g.beginPath();g.arc(x,y,3,0,7);g.fill()}
+  if(o!=sel&&Math.sqrt(o.A)*proj.scale()<(o.dot?0:28)&&!(o.dot&&k>3.5))return;
+  const t=g.measureText(o.n).width/2,b=[x-t,y-14,x+t,y];
+  if(o!=sel&&boxes.some(q=>b[0]<q[2]&&b[2]>q[0]&&b[1]<q[3]&&b[3]>q[1]))return;
+  boxes.push(b);g.lineWidth=3;g.strokeStyle="#fff";g.strokeText(o.n,x,y-3);g.fillStyle="#102030";g.fillText(o.n,x,y-3)});
+ if(k>=3){g.font="11px system-ui";provs.forEach(([n,x,y])=>{if(d3.geoDistance([x,y],center)>1.4)return;const [a,b]=proj([x,y]),t=g.measureText(n).width/2,q=[a-t,b+2,a+t,b+15];g.fillStyle="#c0261c";g.beginPath();g.arc(a,b,2.5,0,7);g.fill();if(boxes.some(o=>q[0]<o[2]&&q[2]>o[0]&&q[1]<o[3]&&q[3]>o[1]))return;boxes.push(q);g.lineWidth=3;g.strokeStyle="#fff";g.strokeText(n,a,b+13);g.fillStyle="#8a150e";g.fillText(n,a,b+13)})}
+ if(showM){g.font="italic 12px system-ui";ranges.forEach(([n,line])=>{const c=line[Math.floor(line.length/2)];if(d3.geoDistance(c,center)>1.4)return;const [a,b]=proj(c);g.lineWidth=3;g.strokeStyle="#fff";g.strokeText(n,a,b+4);g.fillStyle="#5a3312";g.fillText(n,a,b+4)})}
+ waterNames(w,h);
+ $("z").textContent=k.toFixed(1)+" 倍";$("s").value=Math.log(k)}
+let wait=false,fast=false,idle;const redraw=()=>{fast=true;clearTimeout(idle);idle=setTimeout(()=>{fast=false;draw()},220);if(!wait){wait=true;requestAnimationFrame(()=>{wait=false;draw()})}};
+const lo=window.PlotlyGeoAssets&&PlotlyGeoAssets.topojson.world_110m;
+const low=lo?topojson.feature(lo,lo.objects.countries).features.map(f=>{const o=list.find(q=>q.id===f.id);return {f,id:f.id,n:o&&o.n,col:o?o.col:"#9bb08a"}}):null;
+const fmt=(v,p,m)=>Math.abs(v).toFixed(1).replace(/\.0$/,"")+"°"+(Math.abs(v)<.05?"":v>0?p:m);
+function gridLabels(w,h){const c=proj.invert([w/2,h/2]);if(!c)return;g.font="11px system-ui";g.textAlign="center";g.lineWidth=3;g.strokeStyle="#0d2033";g.fillStyle="#fff";
+ const put=(t,ll)=>{if(d3.geoDistance(ll,c)>1.45)return;const [a,b]=proj(ll);g.strokeText(t,a,b);g.fillText(t,a,b)};
+ const step=k>6?10:30,near=v=>Math.round(v/step)*step;
+ for(let y=-80;y<=80;y+=step)put(fmt(y,"N","S"),[near(c[0])+step/2,y]);
+ for(let x=-180;x<180;x+=step)put(fmt(x,"E","W"),[x,Math.max(-70,Math.min(70,near(c[1])))+step/4])}
+function coord(ll){if(ll)$("ll").textContent="经度 "+fmt(ll[0],"E","W")+"，纬度 "+fmt(ll[1],"N","S")}
+const zoom=v=>{k=Math.max(.6,Math.min(30,v));redraw()};
+$("s").oninput=e=>zoom(Math.exp(+e.target.value));$("p").onclick=()=>zoom(k*1.3);$("m").onclick=()=>zoom(k/1.3);
+cv.addEventListener("wheel",e=>{e.preventDefault();zoom(k*Math.exp(-e.deltaY*.001))},{passive:false});
+const pts=new Map();let moved=0;
+const pick=o=>{sel=o;$("info").textContent=o?o.n:"海洋"};
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,[e.offsetX,e.offsetY]);moved=0;spin=false};
+cv.onpointermove=e=>{coord(proj.invert([e.offsetX,e.offsetY]));const o=pts.get(e.pointerId);if(!o)return;const n=[e.offsetX,e.offsetY];
+ if(pts.size==2){const other=[...pts].find(p=>p[0]!=e.pointerId)[1];zoom(k*Math.hypot(n[0]-other[0],n[1]-other[1])/(Math.hypot(o[0]-other[0],o[1]-other[1])||1));moved=9}
+ else{const r=proj.rotate(),s=60/proj.scale();proj.rotate([r[0]+(n[0]-o[0])*s,Math.max(-90,Math.min(90,r[1]-(n[1]-o[1])*s))]);moved+=Math.hypot(n[0]-o[0],n[1]-o[1]);redraw()}
+ pts.set(e.pointerId,n)};
+cv.onpointerup=e=>{pts.delete(e.pointerId);coord(proj.invert([e.offsetX,e.offsetY]));if(moved<5){const xy=[e.offsetX,e.offsetY],ll=proj.invert(xy);
+ const near=list.find(o=>o.dot&&d3.geoDistance(o.c,ll||[0,0])*proj.scale()<8);
+ pick(near||list.find(o=>o.f&&ll&&d3.geoContains(o.f,ll))||null);draw()}};
+cv.onpointercancel=e=>pts.delete(e.pointerId);
+$("q").onchange=e=>{const o=list.find(o=>o.n==e.target.value.trim());if(!o){$("info").textContent="没找到这个国家";return}spin=false;pick(o);proj.rotate([-o.c[0],-o.c[1]]);if(o.dot)k=Math.max(k,4);draw()};
+$("a").onclick=()=>spin=!spin;
+d3.timer(()=>{if(spin){const r=proj.rotate();proj.rotate([r[0]+.2,r[1]]);redraw()}});
+addEventListener("resize",draw);$("info").textContent="拖动旋转，点击查看国名";draw();
+}catch(e){$("info").textContent="地图加载失败，请刷新页面重试"}
+</script></body></html>
